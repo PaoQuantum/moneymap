@@ -3,12 +3,13 @@ import { bbvaTarjeta } from './bbva-tarjeta.js';
 import { bancolombiaTarjeta } from './bancolombia-tarjeta.js';
 import { bancolombiaCuenta, nuCuenta, bbvaCredito } from './otros.js';
 import { occidenteCuenta } from './occidente.js';
+import { occidenteTarjeta } from './occidente-tarjeta.js';
 import { periodLabel } from './utils.js';
 import { classify } from '../engine/classify.js';
 import { normalizeMerchant } from '../engine/merchant.js';
 
-export const PARSERS = [bbvaTarjeta, bbvaCuenta, bbvaCredito, bancolombiaTarjeta, bancolombiaCuenta, occidenteCuenta, nuCuenta];
-export const SUPPORTED_BANKS = 'BBVA (cuenta, tarjeta y créditos), Bancolombia (cuenta y tarjeta), Banco de Occidente (cuenta) y Nu (cuenta)';
+export const PARSERS = [bbvaTarjeta, bbvaCuenta, bbvaCredito, bancolombiaTarjeta, bancolombiaCuenta, occidenteTarjeta, occidenteCuenta, nuCuenta];
+export const SUPPORTED_BANKS = 'BBVA (cuenta, tarjeta y créditos), Bancolombia (cuenta y tarjeta), Banco de Occidente (cuenta y tarjeta) y Nu (cuenta)';
 
 function hash(str) {
   let h = 5381;
