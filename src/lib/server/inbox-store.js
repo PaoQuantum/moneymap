@@ -9,8 +9,8 @@
 const TTL = 60 * 60 * 24 * 30;
 export const MAX_BYTES = 10 * 1024 * 1024;
 
-const url = () => process.env.UPSTASH_REDIS_REST_URL;
-const tok = () => process.env.UPSTASH_REDIS_REST_TOKEN;
+const url = () => process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const tok = () => process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 
 export function inboxConfigured() {
   return !!(url() && tok()) || process.env.INBOX_DEV_MEMORY === '1';
