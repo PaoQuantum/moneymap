@@ -18,6 +18,7 @@ export default function TxSource({ tx, doc, showAmount }) {
         {origin?.type === 'gmail' && <> · llegó a {origin.account} el {new Date(origin.date).toLocaleDateString('es-CO')}{origin.subject ? ` («${origin.subject}»)` : ''}</>}
         {origin?.type === 'inbox' && <> · reenviado por {origin.from} el {new Date(origin.date).toLocaleDateString('es-CO')}{origin.subject ? ` («${origin.subject}»)` : ''}</>}
         {origin?.type === 'upload' && <> · archivo {doc.filename}</>}
+        {origin?.type === 'demo' && <> · extracto de ejemplo</>}
       </div>
       <div className={s.sourceLine}>{tx.line}</div>
       {doc?.method === 'ai' && <div className={s.small} style={{ marginTop: 6 }}>Leído con IA y comprobado contra esta línea del PDF.</div>}

@@ -11,6 +11,7 @@ import { buildInsights, monthlySummary } from '../lib/engine/insights.js';
 import { periodLabel } from '../lib/parsers/utils.js';
 import { encryptBackup, decryptBackup } from '../lib/backup.js';
 import { listInbox } from '../lib/inbox.js';
+import { buildDemo } from '../lib/demo.js';
 
 export default function Page() {
   const [data, setData] = useState(null);
@@ -21,7 +22,14 @@ export default function Page() {
   const [inboxCount, setInboxCount] = useState(0);
   const [autoInbox, setAutoInbox] = useState(false);
 
-  useEffect(() => { const d = loadData(); setData(d); if (!Object.keys(d.docs).length) setAdding(true); }, []);
+  useEffect(() => {
+    const d = loadData();
+    setData(d);
+    // ?demo abre la app con datos de ejemplo (para probarla sin extractos reales)
+    const wantsDemo = new URLSearchParams(window.location.search).has('demo');
+    if (wantsDemo && !Object.keys(d.docs).length) loadDemo();
+    else if (!Object.keys(d.docs).length) setAdding(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (data) saveData(data); }, [data]);
   // Al abrir la app, mira si llegaron extractos nuevos al buzón
   const inboxToken = data?.settings?.inboxToken;
@@ -41,6 +49,24 @@ export default function Page() {
     if (!ps.length) return '';
     return ps[0] === ps[ps.length - 1] ? periodLabel(ps[0]) : `de ${periodLabel(ps[0])} a ${periodLabel(ps[ps.length - 1])}`;
   }, [docs]);
+
+  async function loadDemo() {
+    const results = await buildDemo();
+    setData(prev => {
+      let d = prev || loadData();
+      for (const r of results) d = addDocument(d, r).data;
+      return { ...d, settings: { ...d.settings, demo: true } };
+    });
+    setAdding(false);
+    setTab('home');
+  }
+
+  function exitDemo() {
+    clearAll();
+    setData(loadData());
+    setAdding(true);
+    window.history.replaceState(null, '', window.location.pathname);
+  }
 
   if (!data) return null;
 
@@ -110,9 +136,16 @@ export default function Page() {
         {hasData && adding && <button className={s.btn} onClick={() => setAdding(false)}>Ver mis resultados</button>}
       </header>
 
-      {adding && <Importer data={data} onImported={onImported} compact={hasData} autoInbox={autoInbox}
+      {adding && <Importer data={data} onImported={onImported} compact={hasData} autoInbox={autoInbox} onDemo={loadDemo}
         onSettings={patch => setData(d => ({ ...d, settings: { ...d.settings, ...patch } }))}
         onDone={() => { setAdding(false); setAutoInbox(false); setInboxCount(0); setTab('home'); window.scrollTo(0, 0); }} />}
+
+      {data.settings?.demo && hasData && (
+        <div className={s.demoBanner}>
+          <span>👀 Estás viendo <b>datos de ejemplo</b> inventados. Nada de esto es de una persona real.</span>
+          <button className={`${s.btn} ${s.btnPrimary}`} onClick={exitDemo}>Usar mis extractos</button>
+        </div>
+      )}
 
       {!adding && inboxCount > 0 && (
         <button className={s.inboxBanner} onClick={() => { setAutoInbox(true); setAdding(true); }}>

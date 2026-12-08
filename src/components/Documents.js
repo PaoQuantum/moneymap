@@ -32,6 +32,7 @@ export default function Documents({ docs, onRemove, onAdd }) {
                   {d.origin?.type === 'gmail' && <>Llegó a {d.origin.account} · {d.origin.from} · {new Date(d.origin.date).toLocaleDateString('es-CO')}</>}
                   {d.origin?.type === 'inbox' && <>Llegó a tu buzón · {d.origin.from} · {new Date(d.origin.date).toLocaleDateString('es-CO')}</>}
                   {(!d.origin || d.origin.type === 'upload') && <>Subido a mano · {d.filename}</>}
+                  {d.origin?.type === 'demo' && <>Extracto de ejemplo (datos inventados)</>}
                   {d.method === 'ai' ? ' · leído con IA' : ''}
                 </div>
               </div>

@@ -82,7 +82,7 @@ export function buildInsights(transactions, docs) {
     out.push({
       id: `deferred-${bank}`,
       type: 'save',
-      title: `${items.length} compra${items.length > 1 ? 's' : ''} con ${bank} quedaron diferidas hasta a ${Math.max(...items.map(t => t.installments.total))} cuotas`,
+      title: `${items.length} compra${items.length > 1 ? 's' : ''} con ${bank} ${items.length > 1 ? 'quedaron diferidas' : 'quedó diferida'} hasta a ${Math.max(...items.map(t => t.installments.total))} cuotas`,
       amount: cur.COP || 0,
       amountLabel: 'en compras a cuotas',
       notLost: true,

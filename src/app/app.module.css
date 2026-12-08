@@ -166,3 +166,10 @@
   width: 100%; text-align: left; margin-bottom: 16px; padding: 14px 16px; border-radius: 14px;
   border: 1px solid #0ebc7f60; background: #0ebc7f12; color: inherit; font-weight: 500;
 }
+
+/* Modo demo */
+.demoBanner {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 16px; padding: 12px 16px; border-radius: 14px;
+  background: #fff7e6; border: 1px solid #f5c26b; font-size: 14px;
+}

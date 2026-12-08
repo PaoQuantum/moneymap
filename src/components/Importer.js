@@ -22,7 +22,7 @@ const ICONS = {
  * Agrega extractos de dos formas: conectando Gmail o subiendo PDFs.
  * Muestra el avance de cada archivo y pide la clave solo cuando hace falta.
  */
-export default function Importer({ data, onImported, compact, onDone, onSettings, autoInbox }) {
+export default function Importer({ data, onImported, compact, onDone, onSettings, autoInbox, onDemo }) {
   const [queue, setQueue] = useState([]);
   const [pw, setPw] = useState(() => getPasswords()[0] || '');
   const [remember, setRemember] = useState(() => isRemembered());
@@ -166,6 +166,11 @@ export default function Importer({ data, onImported, compact, onDone, onSettings
         <div className={s.hero}>
           <h1>Tus extractos, claros y en un solo lugar</h1>
           <p>Trae tus extractos del correo o súbelos en PDF. MoneyMap los abre con tu clave, los ordena por banco y mes, y te dice qué te están cobrando de más. Todo queda en tu navegador.</p>
+          {onDemo && (
+            <button className={`${s.btn} ${s.btnGhost}`} style={{ marginTop: 12 }} onClick={onDemo}>
+              ¿Sin extractos a mano? Pruébalo con datos de ejemplo →
+            </button>
+          )}
         </div>
       )}
 
