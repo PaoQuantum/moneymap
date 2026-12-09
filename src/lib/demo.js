@@ -39,7 +39,12 @@ function tarjeta(month, rows) {
     if (desc.startsWith('COBRO PRIMA SEGURO')) return { card, text: `${d}   000000   ${desc}    .00   01 DE 01   ${fmt(value)}   ${fmt(value)}   ${fmt(value)}   0.00` };
     return { card, text: `${d}   000000   ${desc}   28.76   00 DE ${pad(cuotas)}   ${fmt(value)}   ${fmt(value)}   0.00   ${fmt(value)}` };
   };
-  const out = ['ESTADO DE CUENTA', `FECHA DE CORTE 30-${mm}-2026   PAGO HASTA 18-${next}-2026`, 'TASA MAXIMA 28.76% E.A.', 'MOVIMIENTOS DE ESTE MES'];
+  // Resumen como el del extracto real: saldo anterior, compras del mes, [cupo  intereses], [x  x], pagos, saldo nuevo
+  const charges = rows.filter(r => r[2] > 0).reduce((a, r) => a + r[2], 0);
+  const credits = rows.filter(r => r[2] < 0).reduce((a, r) => a - r[2], 0);
+  const out = ['ESTADO DE CUENTA', `FECHA DE CORTE 30-${mm}-2026   PAGO HASTA 18-${next}-2026`, 'TASA MAXIMA 28.76% E.A.',
+    fmt(credits), fmt(charges), `${fmt(5_000_000)}   ${fmt(0)}`, `${fmt(0)}   0`, fmt(credits), fmt(charges),
+    'MOVIMIENTOS DE ESTE MES'];
   for (const card of ['1111', '2222']) {
     const mine = rows.map(line).filter(r => r.card === card);
     if (!mine.length) continue;

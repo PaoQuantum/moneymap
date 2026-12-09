@@ -22,9 +22,14 @@ export const bbvaTarjeta = {
     const headerDates = [];
     let rates = [];
     let inMovements = false;
+    let thisMonth = false;
+    const header = [];
+    let monthCharges = 0, monthCredits = 0;
 
     for (const line of lines) {
       const text = line.text.trim();
+      if (/MOVIMIENTOS DE ESTE MES/.test(text)) { thisMonth = true; continue; }
+      if (/MOVIMIENTOS ANTERIORES/.test(text)) { thisMonth = false; continue; }
       const card = text.match(/TARJETA\s+\d{6}\*{6}(\d{4})/);
       if (card) {
         currentCard = card[1];
@@ -33,6 +38,7 @@ export const bbvaTarjeta = {
         continue;
       }
       if (!inMovements) {
+        header.push(text);
         for (const d of text.matchAll(/\b(\d{2})-(\d{2})-(\d{4})\b/g)) headerDates.push(toISODate(d[1], d[2], d[3]));
         const r = text.match(/(\d{1,2}\.\d{2})%\s*E\.A\./);
         if (r) rates.push(Number(r[1]));
@@ -61,6 +67,7 @@ export const bbvaTarjeta = {
       }
       const amount = parseUSNumber(amountStr);
       if (amount == null) continue;
+      if (thisMonth) { if (isCredit) monthCredits += amount; else monthCharges += amount; }
 
       transactions.push({
         date: toISODate(d, mo, y),
@@ -80,19 +87,46 @@ export const bbvaTarjeta = {
     const corte = validDates.length ? validDates[validDates.length - 2] || validDates[0] : null;
     const due = validDates.length ? validDates[validDates.length - 1] : null;
 
+    // Resumen del extracto: "saldo anterior  fecha de corte", luego compras del mes, [x  intereses], [x  x], pagos, saldo nuevo
+    const totals = summary(header);
+    const near = (a, b) => Math.abs(a - b) < 1;
+    const ok = !!totals
+      && near(monthCharges, totals.charges) && near(monthCredits, totals.credits)
+      && near(totals.previous + totals.charges + totals.interest - totals.credits, totals.balance);
+
     return {
       accountLast4: cards[0] || null,
       cards,
+      // Aproximado: del día siguiente al corte del mes anterior hasta este corte
+      periodStart: corte ? (() => { const [y, m, d] = corte.split('-').map(Number); return new Date(Date.UTC(y, m - 2, d + 1)).toISOString().slice(0, 10); })() : null,
       periodEnd: corte,
       dueDate: due !== corte ? due : null,
       transactions,
       check: {
-        ok: transactions.length > 0,
-        label: transactions.length > 0
-          ? `Leí ${transactions.length} movimientos de ${cards.length} tarjeta(s): ${cards.map(c => '*' + c).join(', ')}.`
-          : 'No encontré movimientos en este extracto.',
+        ok,
+        label: ok
+          ? `Los cargos del mes suman las compras del resumen y el saldo anterior más cargos e intereses, menos pagos, da el nuevo saldo (${cards.map(c => '*' + c).join(', ')}).`
+          : totals
+            ? 'Los movimientos no cuadran con el resumen del extracto: puede faltar una línea. Revisa este documento.'
+            : `Leí ${transactions.length} movimientos, pero no encontré el resumen del extracto para comprobarlos.`,
       },
+      facts: totals ? { openingBalance: totals.previous, closingBalance: totals.balance, interest: totals.interest } : undefined,
       facts: { rateEA: rates.length ? Math.max(...rates) : null },
     };
   },
 };
+
+function summary(header) {
+  // Ancla: la línea "x  intereses" (dos valores, sin fecha). Antes: saldo anterior y compras del mes. Después: una línea, pagos y saldo nuevo.
+  const money = /[\d,]+\.\d{2}/g;
+  const num = t => { const m = String(t || '').match(/(-)?\s*([\d,]+\.\d{2})/); return m ? (m[1] ? -1 : 1) * parseUSNumber(m[2]) : null; };
+  const k = header.findIndex(t => /^[\d,]+\.\d{2}\s+[\d,]+\.\d{2}$/.test(t));
+  if (k < 2 || header.length < k + 4) return null;
+  const previous = num(header[k - 2]);
+  const charges = num(header[k - 1]);
+  const interest = parseUSNumber(header[k].match(money)[1]);
+  const credits = num(header[k + 2]);
+  const balance = num(header[k + 3]);
+  if ([previous, charges, interest, credits, balance].some(v => v == null)) return null;
+  return { previous, charges, interest, credits, balance };
+}
