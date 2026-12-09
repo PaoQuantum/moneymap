@@ -91,7 +91,9 @@ export default function Page() {
 
   const docs = useMemo(() => (data ? Object.values(data.docs) : []), [data]);
   const transactions = useMemo(() => (data ? liveTransactions(data) : []), [data]);
-  const status = useMemo(() => (data ? monthStatus({ transactions, docs: Object.values(data.docs), budgets: data.settings?.budgets, today: new Date(Date.now() - 5 * 3600e3) }) : null), [data, transactions]);
+  const [statusMonth, setStatusMonth] = useState(null);
+  const status = useMemo(() => (data ? monthStatus({ transactions, docs: Object.values(data.docs), budgets: data.settings?.budgets, month: statusMonth || undefined, today: new Date(Date.now() - 5 * 3600e3) }) : null), [data, transactions, statusMonth]);
+  const statusMonths = useMemo(() => [...new Set(transactions.map(t => (t.date || '').slice(0, 7)).filter(Boolean))].sort(), [transactions]);
   const pending = useMemo(() => transactions.filter(t => t.origin === 'alert' || t.origin === 'manual').sort((a, b) => (b.date || '').localeCompare(a.date || '')), [transactions]);
   const docById = useMemo(() => Object.fromEntries(docs.map(d => [d.id, d])), [docs]);
   const txById = useMemo(() => Object.fromEntries(transactions.map(t => [t.id, t])), [transactions]);
@@ -221,7 +223,7 @@ export default function Page() {
             ))}
           </nav>
 
-          {tab === 'home' && status && <AlDia status={status} pending={pending} onAdd={addOwn} cloud={cloud} />}
+          {tab === 'home' && status && <AlDia status={status} pending={pending} onAdd={addOwn} cloud={cloud} months={statusMonths} onMonth={setStatusMonth} />}
           {tab === 'home' && <HomeView insights={insights} txById={txById} docById={docById} claims={data.claims} docsCount={docs.length} periodText={periodText} onClaim={(id, patch) => setData(d => setClaim(d, id, patch))} />}
           {tab === 'spending' && <Summary months={months} onMerchant={name => { setQuery(name); setTab('movements'); }} />}
           {tab === 'movements' && <Transactions transactions={transactions} docById={docById} rules={data.settings.rules} onEdit={onEdit} initialQuery={query} />}

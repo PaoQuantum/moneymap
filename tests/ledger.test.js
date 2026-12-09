@@ -93,3 +93,51 @@ test('al restaurar una copia con alertas, el servidor las conserva', async () =>
   assert.equal(Object.keys(merged.alerts).length, 1);
   assert.equal(liveTransactions(merged).filter(t => t.origin === 'alert').length, 1);
 });
+
+test('dos movimientos iguales en el mismo extracto cuentan dos veces; la misma cuota en dos extractos, una', async () => {
+  const { uniqueTransactions } = await import('../src/lib/engine/insights.js');
+  const base = { date: '2026-10-31', amount: 500, currency: 'COP', description: 'ABONO BRE-B' };
+  const same = uniqueTransactions([{ ...base, id: 'a', docId: 'd1' }, { ...base, id: 'b', docId: 'd1' }]);
+  assert.equal(same.length, 2);
+  const cuota = { date: '2026-06-03', amount: -4992000, currency: 'COP', description: 'AVANCE', card: '1111' };
+  const across = uniqueTransactions([{ ...cuota, id: 'x', docId: 'jun' }, { ...cuota, id: 'y', docId: 'jul' }, { ...cuota, id: 'z', docId: 'ago' }]);
+  assert.equal(across.length, 1);
+});
+
+test('el mes avisa cuando le falta un extracto y cuando hay pagos a tarjetas sin extracto', async () => {
+  const { coverage, unknownCardPayments } = await import('../src/lib/engine/status.js');
+  const docs = [
+    { bank: 'BBVA', product: 'Cuenta de ahorros', accountLast4: '2222', period: '2026-06' },
+    { bank: 'BBVA', product: 'Cuenta de ahorros', accountLast4: '2222', period: '2026-09' },
+    { bank: 'BBVA', product: 'Crédito hipotecario', accountLast4: '3333', period: '2026-09' },
+  ];
+  assert.deepEqual(coverage(docs, '2026-07').missing, ['BBVA · Cuenta de ahorros *2222']);
+  assert.equal(coverage(docs, '2026-09').complete, true);
+  assert.equal(coverage(docs, '2026-12').missing.length, 0, 'el mes en curso no exige extracto que aún no llega');
+  const tx = [{ kind: 'card_payment', amount: -2_000_000, description: 'PAGO POR PSE A Bancolombia S.A', date: '2026-09-04' }];
+  assert.deepEqual(unknownCardPayments(tx, docs, '2026-09'), [{ bank: 'Bancolombia', total: 2_000_000 }]);
+});
+
+test('"Gracias por su pago" en la tarjeta es un pago, no una devolución', async () => {
+  const { classify } = await import('../src/lib/engine/classify.js');
+  assert.equal(classify({ description: 'GRACIAS POR SU PAGO', amount: 255259 }).kind, 'card_payment');
+});
+
+test('tarjeta de Occidente: cuadra compras, cargos e intereses contra el resumen', async () => {
+  const { occidenteTarjeta } = await import('../src/lib/parsers/occidente-tarjeta.js');
+  const L = a => a.map((text, i) => ({ text, page: 1, y: i }));
+  const lines = L([
+    'BANCO DE OCCIDENTE', 'TARJETA No. 4000-****-****-1234', 'FECHA DE CORTE : 16/09/2026',
+    'NUEVOS CONSUMOS FACTURADOS',
+    'GRACIAS POR SU PAGO   123456   02/09   0.00   -100,000.00   0.00   0   0   0   0.00',
+    'SERVICIO DEMO   234567   BOGOTA   05/09   18,500.00   18,500.00   0.00   1   1   1   0.00',
+    'SEGURO VIDA DEUDOR   345678   16/09   2,250.00   2,250.00   0.00   1   1   1   0.00',
+    'SALDO ANTERIOR $ 100,000.00', 'TOTAL CARGOS DEL MES $ 21,183.71', 'PAGOS Y CREDITOS $ -100,000.00',
+    'INTERESES CORRIENTES $ 433.71', 'NUEVO SALDO $ 21,183.71',
+  ]);
+  assert.equal(occidenteTarjeta.detect(lines), true);
+  const r = occidenteTarjeta.parse(lines);
+  assert.equal(r.transactions.length, 3);
+  assert.equal(r.check.ok, true);
+  assert.equal(r.periodStart, '2026-08-17');
+});

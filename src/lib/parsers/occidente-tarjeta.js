@@ -68,7 +68,8 @@ export const occidenteTarjeta = {
 
     return {
       accountLast4: card ? card[1].replace(/\D/g, '').slice(-4) || null : null,
-      periodStart: cMonth ? toISODate(1, cMonth, cYear) : null,
+      // El periodo va del día siguiente al corte anterior hasta este corte
+      periodStart: corte ? (() => { const dt = new Date(Date.UTC(cYear, cMonth - 2, Number(corte[1]) + 1)); return dt.toISOString().slice(0, 10); })() : null,
       periodEnd: corte ? toISODate(corte[1], corte[2], corte[3]) : null,
       transactions,
       check: {

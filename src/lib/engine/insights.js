@@ -9,17 +9,29 @@ import { SPENDING_KINDS } from './classify.js';
 // Un mismo movimiento puede aparecer en varios extractos (por ejemplo, compras a cuotas).
 // Se deja la copia del extracto original (la cuota más baja) y se anotan los demás en `alsoIn`.
 export function uniqueTransactions(transactions) {
+  // La misma compra a cuotas aparece en cada extracto mensual: se cuenta una sola vez.
+  // Pero dos movimientos iguales dentro del MISMO extracto son reales (ej. dos transferencias de $500 el mismo día):
+  // por cada grupo se conservan tantos como tenga el extracto que más repeticiones muestre.
   const groups = new Map();
   for (const t of transactions) {
     const key = [t.card || t.docAccount || '', t.date, t.amount, t.currency, (t.description || '').toUpperCase()].join('|');
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(t);
   }
-  return [...groups.values()].map(g => {
-    if (g.length === 1) return g[0];
-    const sorted = [...g].sort((a, b) => (a.installments?.current ?? 0) - (b.installments?.current ?? 0));
-    return { ...sorted[0], alsoIn: sorted.slice(1).map(t => t.id) };
-  });
+  const out = [];
+  for (const g of groups.values()) {
+    if (g.length === 1) { out.push(g[0]); continue; }
+    const byDoc = new Map();
+    for (const t of g) {
+      const k = t.docId || t.id;
+      if (!byDoc.has(k)) byDoc.set(k, []);
+      byDoc.get(k).push(t);
+    }
+    const keep = [...byDoc.values()].sort((a, b) => b.length - a.length || (a[0].installments?.current ?? 0) - (b[0].installments?.current ?? 0))[0];
+    const others = g.filter(t => !keep.includes(t)).map(t => t.id);
+    keep.forEach((t, i) => out.push(i === 0 && others.length ? { ...t, alsoIn: others } : t));
+  }
+  return out;
 }
 
 const sum = arr => arr.reduce((s, t) => s + Math.abs(t.amount), 0);

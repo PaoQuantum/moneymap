@@ -11,9 +11,13 @@ const CATS = ['Mercado', 'Restaurantes y salidas', 'Domicilios', 'Transporte', '
  * "¿Cómo voy este mes?": gasto, ritmo, consejos y lo que llegó por alertas
  * (aún sin extracto). Desde aquí también se anota un gasto en efectivo o Nequi.
  */
-export default function AlDia({ status, pending, onAdd, cloud }) {
+export default function AlDia({ status, pending, onAdd, cloud, months = [], onMonth }) {
   const [form, setForm] = useState(() => ({ amount: '', description: '', category: 'Mercado', date: new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10) }));
   const [open, setOpen] = useState(false);
+  const all = [...new Set([...months, status.month])].sort();
+  const i = all.indexOf(status.month);
+  const prevM = i > 0 ? all[i - 1] : null;
+  const nextM = i < all.length - 1 ? all[i + 1] : null;
 
   function submit(e) {
     e.preventDefault();
@@ -28,15 +32,22 @@ export default function AlDia({ status, pending, onAdd, cloud }) {
     <div className={s.card} style={{ marginBottom: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'baseline' }}>
         <div>
-          <div className={s.tileLabel}>Al día · {periodLabel(status.month)}{status.isCurrent ? ` (día ${status.day} de ${status.daysInMonth})` : ''}</div>
+          <div className={s.tileLabel} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {onMonth && <button className={`${s.btn} ${s.btnGhost}`} style={{ padding: '2px 8px' }} aria-label="Mes anterior" disabled={!prevM} onClick={() => onMonth(prevM)}>‹</button>}
+            <span>{status.isCurrent ? 'Al día' : 'Mes'} · {periodLabel(status.month)}{status.isCurrent ? ` (día ${status.day} de ${status.daysInMonth})` : ''}</span>
+            {onMonth && <button className={`${s.btn} ${s.btnGhost}`} style={{ padding: '2px 8px' }} aria-label="Mes siguiente" disabled={!nextM} onClick={() => onMonth(nextM)}>›</button>}
+          </div>
           <div className={s.homeBig}>{fmt(status.spending)}</div>
           <div className={s.small}>
             gastado{status.averageSpending ? ` · tu promedio es ${fmt(status.averageSpending)} al mes` : ''}
             {status.isCurrent && status.projectedSpending !== status.spending ? ` · a este ritmo cerrarías en ${fmt(status.projectedSpending)}` : ''}
           </div>
+          <div className={s.small} style={{ marginTop: 4 }}>
+            Fijos {fmt(status.fixedSpending)} · variables {fmt(status.variableSpending)}
+          </div>
           {(status.sentToPeople > 0 || status.income > 0) && (
             <div className={s.small} style={{ marginTop: 4 }}>
-              {status.income > 0 && <>Ingresos {fmt(status.income)} · </>}
+              {status.income > 0 && <>Ingresos {fmt(status.income)}{status.salary ? ` (salario ${fmt(status.salary)})` : ''} · </>}
               {status.sentToPeople > 0 && <>Envíos a personas {fmt(status.sentToPeople)}</>}
             </div>
           )}
@@ -60,7 +71,13 @@ export default function AlDia({ status, pending, onAdd, cloud }) {
         </ul>
       )}
 
-      {pending.length > 0 && (
+      {status.statements?.length > 0 && (
+        <p className={s.small} style={{ marginTop: 12 }}>
+          ✓ Cuadrado contra extractos: {status.statements.join(' · ')}
+        </p>
+      )}
+
+      {pending.length > 0 && status.isCurrent && (
         <details style={{ marginTop: 14 }}>
           <summary className={s.small} style={{ cursor: 'pointer' }}>{pending.length} movimiento{pending.length > 1 ? 's' : ''} de alertas o anotados, aún sin extracto</summary>
           <table className={s.table} style={{ marginTop: 8 }}>
